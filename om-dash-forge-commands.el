@@ -136,6 +136,11 @@ read (e.g. with completion); other columns are an error."
   (ignore context)
   (error "Om-dash: %s backend doesn't implement convert-draft" backend))
 
+(cl-defgeneric om-dash-forge--create-milestone (backend context)
+  "Create a milestone in the repository of the row or block in CONTEXT."
+  (ignore context)
+  (error "Om-dash: %s backend doesn't implement create-milestone" backend))
+
 (cl-defgeneric om-dash-forge--edit-body (backend context)
   "Edit body of the item in CONTEXT."
   (ignore context)
@@ -203,6 +208,14 @@ backend, see `om-dash-forge--convert-draft'."
   (om-dash--forge-call #'om-dash-forge--convert-draft))
 
 ;;;###autoload
+(defun om-dash-forge-create-milestone ()
+  "Create a milestone (title, optional due date and description).
+The repository is taken from the row at point or the enclosing block,
+see `om-dash-forge--create-milestone'.  The table is not changed."
+  (interactive)
+  (om-dash--forge-call #'om-dash-forge--create-milestone))
+
+;;;###autoload
 (defun om-dash-forge-edit-body ()
   "Edit body of the item on the current row in a buffer.
 See `om-dash-forge--edit-body'."
@@ -227,6 +240,7 @@ With prefix ARG, delete the item permanently instead.  See
 (define-key om-dash-command-map (kbd "d") #'om-dash-forge-delete-item)
 (define-key om-dash-command-map (kbd "c") #'om-dash-forge-convert-draft)
 (define-key om-dash-command-map (kbd "p") #'om-dash-forge-set-parent)
+(define-key om-dash-command-map (kbd "M") #'om-dash-forge-create-milestone)
 
 (provide 'om-dash-forge-commands)
 ;;; om-dash-forge-commands.el ends here

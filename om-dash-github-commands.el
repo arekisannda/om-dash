@@ -685,12 +685,32 @@ Then “title“ cell of the row is updated (the block is not refreshed)."
           (om-dash--github-update-title-cell (plist-get context :marker) url current title)
           (message "Om-dash: title of %s set to %S" url title))))))
 
+(defun om-dash--github-create-milestone (repo title)
+  "Create milestone TITLE in REPO and return its url.
+Asks for optional due date (“YYYY-MM-DD“) and description.  gh has no
+milestone command, so this uses the REST API."
+  (let* ((due (s-trim (read-string "Due date (YYYY-MM-DD, empty for none): ")))
+         (_ (unless (or (s-blank-p due)
+                        (string-match-p "\\`[0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\'" due))
+              (user-error "Om-dash: bad due date %S (use YYYY-MM-DD)" due)))
+         (description (s-trim (read-string "Description (empty for none): "))))
+    (s-trim (apply #'om-dash--gh-call
+                   "api" (format "repos/%s/milestones" repo)
+                   "-f" (s-concat "title=" title)
+                   (append
+                    (unless (s-blank-p due)
+                      (list "-f" (format "due_on=%sT00:00:00Z" due)))
+                    (unless (s-blank-p description)
+                      (list "-f" (s-concat "description=" description)))
+                    (list "--jq" ".html_url"))))))
+
 (defun om-dash--github-set-milestone (context)
   "Set milestone of the issue or pull request in CONTEXT.
 The milestone is read with completion over open milestones of the
-repository; empty input removes the milestone.  Then “milestone“ cell
-of the row is updated (the block is not refreshed).  Draft issues have
-no milestones."
+repository; empty input removes the milestone.  A name that doesn't
+exist can be created (always asked, see `om-dash--github-create-milestone')
+and then set.  Then “milestone“ cell of the row is updated (the block
+is not refreshed).  Draft issues have no milestones."
   (let ((target (om-dash--github-row-target (om-dash--github-url context))))
     (if (eq (plist-get target :kind) 'draft)
         (om-dash--forge-unsupported 'github "milestones of draft issues")
@@ -711,10 +731,14 @@ no milestones."
         (cond
          ((equal milestone current)
           (message "Om-dash: milestone unchanged"))
-         ((and (s-present-p milestone) (not (member milestone available)))
-          (user-error "Om-dash: no open milestone %S in %s"
-                      milestone (plist-get target :repo)))
          (t
+          ;; unknown name: create it first (always asked, so that a typo
+          ;; doesn't create a milestone)
+          (when (and (s-present-p milestone) (not (member milestone available)))
+            (unless (y-or-n-p (format "Milestone %S doesn't exist in %s; create it? "
+                                      milestone (plist-get target :repo)))
+              (user-error "Om-dash: cancelled"))
+            (om-dash--github-create-milestone (plist-get target :repo) milestone))
           (if (s-blank-p milestone)
               (om-dash--gh-call kind "edit" url "--remove-milestone")
             (om-dash--gh-call kind "edit" url "--milestone" milestone))
@@ -872,6 +896,38 @@ title linking to the new draft.  Refresh the block later."
 Works whether or not the table has “parent“ column; see
 `om-dash--github-set-parent'."
   (om-dash--github-set-parent context))
+
+(cl-defmethod om-dash-forge--create-milestone ((_backend (eql github)) context)
+  "Create a milestone in a github repository.
+
+The repository is taken from “repo“ cell of the row at point (if point
+is on an item row), then `:repo' block parameter, otherwise you're
+asked to choose one (with completion over repositories found in the
+table).  You're asked for the title (required), due date
+\(“YYYY-MM-DD“, empty for none) and description (empty for none).  The
+creation is confirmed if `om-dash-github-confirm-changes' is non-nil.
+
+gh has no milestone command, so this uses the REST API
+\(“gh api repos/OWNER/REPO/milestones“).  The table is not changed:
+milestones appear in it once items use them."
+  (let* ((params (plist-get context :params))
+         ;; row cells only on an item row (not header, cookies, ruler)
+         (values (ignore-errors (om-dash--table-row-values)))
+         (repo (or (om-dash--row-field values "repo")
+                   (plist-get params :repo)
+                   (let ((repo (completing-read
+                                "Repository (owner/name): "
+                                (when (org-at-table-p)
+                                  (om-dash--table-column-values "repo")))))
+                     (unless (string-match-p "\\`[^/ ]+/[^/ ]+\\'" repo)
+                       (user-error "Om-dash: bad repository %S" repo))
+                     repo)))
+         (title (s-trim (read-string (format "Milestone title (%s): " repo))))
+         (_ (when (s-blank-p title)
+              (user-error "Om-dash: milestone needs a title"))))
+    (om-dash--github-confirm (format "Create milestone %S in" title) repo)
+    (message "Om-dash: created milestone %S in %s: %s"
+             title repo (om-dash--github-create-milestone repo title))))
 
 (cl-defmethod om-dash-forge--convert-draft ((_backend (eql github)) context)
   "Convert the draft issue in CONTEXT to a github issue.

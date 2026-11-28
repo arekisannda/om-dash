@@ -254,7 +254,8 @@ GitHub columns changed by `om-dash-forge-set-field':
   tags        Labels.
   assignee    Assignees (drafts too).
   reviewer    Requested reviewers (pull requests).
-  milestone   Open milestone; empty removes it.
+  milestone   Open milestone; empty removes it; a new name can be
+              created (always asked).
   parent      Issue number or URL; empty removes it.
   blocked-by  Issues blocking this one.
 
