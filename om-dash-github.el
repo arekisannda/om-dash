@@ -2059,7 +2059,14 @@ parameter explicitly."
                              (seq-map #'cdr table)
                              heading-level
                              (when group-by (seq-map #'car table))
-                             (om-dash--column-cookies params table-columns))
+                             (om-dash--column-cookies params table-columns)
+                             ;; keep rows typed for new items (no link yet);
+                             ;; only if rows of items have links, otherwise
+                             ;; every row would look new
+                             (when (or (memq :number table-columns)
+                                       (memq :title-link table-columns))
+                               (om-dash--table-pending-rows
+                                (plist-get params :content) column-names)))
       (om-dash--remove-empty-line))))
 
 (defun om-dash-github:milestone (params)

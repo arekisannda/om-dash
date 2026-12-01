@@ -214,7 +214,41 @@ A column that is not in COLUMNS is an error, unless PARTIAL is non-nil
                       (or (s-blank-p cell) (string-match-p om-dash--cookie-regexp cell)))
                     cells)))
 
-(defun om-dash--insert-table (column-names rows level &optional groups cookies)
+(defun om-dash--table-pending-rows (content column-names)
+  "Return rows of CONTENT that don't refer to an item yet, for COLUMN-NAMES.
+
+CONTENT is the old text of a block (`:content' of block parameters).
+Rows typed into its tables that have no org link (e.g. new items not
+created yet) are returned as lists of `om-dash--cell', one per column of
+COLUMN-NAMES (strings, or (NAME . t)); cells are matched by column name,
+so they survive changes of columns.  Headers, rows of column cookies,
+rulers and empty rows are skipped."
+  (let ((names (seq-map (lambda (name) (if (consp name) (car name) name))
+                        column-names))
+        header pending)
+    (dolist (line (split-string (or content "") "\n"))
+      (cond
+       ;; not a table line: next table starts with a new header
+       ((not (string-match-p "\\`[ \t]*|" line))
+        (setq header nil))
+       ;; ruler
+       ((string-match-p "\\`[ \t]*|-" line))
+       ((not header)
+        (setq header (om-dash--table-split-line line)))
+       (t
+        (let ((cells (om-dash--table-raw-cells line)))
+          (unless (or (string-match-p org-link-bracket-re line)
+                      (seq-every-p #'s-blank-p cells)
+                      (om-dash--table-cookie-row-p cells))
+            (let ((by-name (cl-mapcar #'cons header cells)))
+              (push (seq-map (lambda (name)
+                               (make-om-dash--cell
+                                :text (or (cdr (assoc name by-name)) "")))
+                             names)
+                    pending)))))))
+    (nreverse pending)))
+
+(defun om-dash--insert-table (column-names rows level &optional groups cookies pending)
   "Generate table from column names and list of rows.
 If GROUPS is non-nil, it's a list of group keys, one per row; a ruler
 is inserted between rows whose group keys differ.
@@ -223,7 +257,10 @@ If COOKIES is non-nil, it's a list of org column cookies (e.g. “<20>“)
 or nil, one per column (see `om-dash--column-cookies'); a row with them
 is inserted below the column names, above the header ruler (so it's part
 of the header), so that org can shrink or align columns
-\(e.g. `org-table-toggle-column-width', “#+STARTUP: shrink“)."
+\(e.g. `org-table-toggle-column-width', “#+STARTUP: shrink“).
+If PENDING is non-nil, it's a list of rows typed by the user that don't
+refer to items yet (see `om-dash--table-pending-rows'); they are kept
+after the rows, as a group of their own."
   (let* (;; index of column to stretch - by default last one
          (stretch-col (1- (length column-names)))
          ;; list of pairs ("title" . length)
@@ -247,7 +284,7 @@ of the header), so that org can shrink or align columns
             (unless (seq-some (lambda (row)
                                 (not (s-blank-str-p (om-dash--cell-text
                                                      (elt row col-num)))))
-                              rows)
+                              (append rows pending))
               ;; this column is empty, remove it
               (setq columns
                     (om-dash--remove-nth columns col-num))
@@ -257,10 +294,14 @@ of the header), so that org can shrink or align columns
                              rows))
               (when cookies
                 (setq cookies (om-dash--remove-nth cookies col-num)))
+              (setq pending
+                    (seq-map (lambda (row)
+                               (om-dash--remove-nth row col-num))
+                             pending))
               (when (>= stretch-col col-num)
                 (setq stretch-col (1- stretch-col))))))))
     ;; adjust column widths to fit contents
-    (dolist (row rows)
+    (dolist (row (append rows pending))
       (let* ((col-num 0))
         (dolist (cell row)
           (let* ((cell-text (or (om-dash--cell-text cell) ""))
@@ -315,6 +356,15 @@ of the header), so that org can shrink or align columns
           (setq prev-group group
                 first nil
                 groups (cdr groups)))
+        (om-dash--insert-indent level)
+        (om-dash--insert-row columns row)))
+    ;; |--------|  (if there are rows)
+    ;; | typed  |  (rows not created yet, kept from the old table)
+    (when pending
+      (when rows
+        (om-dash--insert-indent level)
+        (om-dash--insert-ruler columns))
+      (dolist (row pending)
         (om-dash--insert-indent level)
         (om-dash--insert-row columns row)))
     ;; |--------|
