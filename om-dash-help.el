@@ -265,8 +265,9 @@ Other columns can't be changed (an error); instead of “blocking“, set
 Creating from a typed row (`om-dash-forge-create-item') reads cells by
 header: title (required), repo, assignee, tags, milestone, parent,
 blocked-by, blocking, status.  Type issue references as plain text
-(#12, owner/repo#12, URL), not as links.  Token scopes: “read:project“
-(project mode), “project“ (changes).
+(#12, owner/repo#12, URL), not as links.  With an active region, create
+commands make one item per row without a link in it.  Token scopes:
+“read:project“ (project mode), “project“ (changes).
 "
   "Text of `om-dash-help'; “%KEYS%“ is replaced with key bindings.")
 

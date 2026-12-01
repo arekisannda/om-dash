@@ -316,9 +316,10 @@ REPO is the repository of the row."
   (when-let* ((refs (om-dash--split-list cell ", ")))
     (s-join "," (seq-map (lambda (ref) (om-dash--github-issue-ref ref repo)) refs))))
 
-(defun om-dash--github-create-issue-from-row (context)
+(defun om-dash--github-create-issue-from-row (context no-confirm)
   "Create github issue from the table row at point.
-CONTEXT is forge context of the row.  See `om-dash-forge--create-item'."
+CONTEXT is forge context of the row.  If NO-CONFIRM is non-nil, don't
+ask for confirmation.  See `om-dash-forge--create-item'."
   (pcase-let* ((`(,params ,values) (om-dash--github-row-context context))
                (title (or (om-dash--row-field values "title")
                           (user-error "Om-dash: row has no title")))
@@ -334,7 +335,8 @@ CONTEXT is forge context of the row.  See `om-dash-forge--create-item'."
                           (om-dash--row-field values "blocking") repo))
                (status (om-dash--row-field values "status"))
                (project (om-dash--github-block-project params)))
-    (om-dash--github-confirm (format "Create issue %S in" title) repo)
+    (unless no-confirm
+      (om-dash--github-confirm (format "Create issue %S in" title) repo))
     (save-excursion
       (let* ((output (apply #'om-dash--gh-call
                             "issue" "create" "-R" repo
@@ -381,9 +383,10 @@ CONTEXT is forge context of the row.  See `om-dash-forge--create-item'."
         (message "Om-dash: created %s (refresh block later to load it from github)"
                  url)))))
 
-(defun om-dash--github-create-draft-from-row (context)
+(defun om-dash--github-create-draft-from-row (context no-confirm)
   "Create draft issue in v2 project from the table row at point.
-CONTEXT is forge context of the row.  See `om-dash-forge--create-draft'."
+CONTEXT is forge context of the row.  If NO-CONFIRM is non-nil, don't
+ask for confirmation.  See `om-dash-forge--create-draft'."
   (pcase-let* ((`(,params ,values) (om-dash--github-row-context context))
                (title (or (om-dash--row-field values "title")
                           (user-error "Om-dash: row has no title")))
@@ -392,9 +395,10 @@ CONTEXT is forge context of the row.  See `om-dash-forge--create-draft'."
                (status (om-dash--row-field values "status"))
                (project (or (om-dash--github-block-project params)
                             (user-error "Om-dash: draft issues need a v2 project (:project)"))))
-    (om-dash--github-confirm
-     (format "Create draft %S in" title)
-     (format "project %s/%s" (car project) (cdr project)))
+    (unless no-confirm
+      (om-dash--github-confirm
+       (format "Create draft %S in" title)
+       (format "project %s/%s" (car project) (cdr project))))
     (save-excursion
       (let ((item-id (s-trim (om-dash--gh-call
                               "project" "item-create"
@@ -833,7 +837,8 @@ parents."
 
 (cl-defmethod om-dash-forge--create-item ((_backend (eql github)) context arg)
   "Create github issue from the new row in CONTEXT.
-With ARG, create a draft issue instead (see `om-dash-forge--create-draft').
+With ARG, don't ask for confirmation (see `om-dash-github-confirm-changes').
+For a draft issue, see `om-dash-forge--create-draft'.
 
 Cells are matched by table header:
 
@@ -863,13 +868,12 @@ Github needs some time until a new issue appears in listings, so the
 block is not refreshed; instead, the row is filled in with state,
 number and title linking to the new issue.  Refresh the block later
 to load full data from github."
-  (if arg
-      (om-dash--github-create-draft-from-row context)
-    (om-dash--github-create-issue-from-row context)))
+  (om-dash--github-create-issue-from-row context arg))
 
 (cl-defmethod om-dash-forge--create-draft ((_backend (eql github)) context arg)
   "Create draft issue in v2 project from the new row in CONTEXT.
-With ARG, create a github issue instead (see `om-dash-forge--create-item').
+With ARG, don't ask for confirmation (see `om-dash-github-confirm-changes').
+For a github issue, see `om-dash-forge--create-item'.
 
 The block must have a v2 project (`:project' with `:owner' or
 `:repo').  Cells are matched by table header:
@@ -887,9 +891,7 @@ to write it.
 The block is not refreshed (github needs some time until a new item
 appears in listings); instead, the row is filled in with state and
 title linking to the new draft.  Refresh the block later."
-  (if arg
-      (om-dash--github-create-issue-from-row context)
-    (om-dash--github-create-draft-from-row context)))
+  (om-dash--github-create-draft-from-row context arg))
 
 (cl-defmethod om-dash-forge--set-parent ((_backend (eql github)) context)
   "Set parent issue of the issue in CONTEXT.
