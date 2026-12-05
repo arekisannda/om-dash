@@ -268,6 +268,10 @@ blocked-by, blocking, status.  Type issue references as plain text
 (#12, owner/repo#12, URL), not as links.  With an active region, create
 commands make one item per row without a link in it.  Token scopes:
 “read:project“ (project mode), “project“ (changes).
+
+Milestone commands take the repository from the row's “repo“ cell, then
+:repo, else ask.  Edit and delete choose the milestone with completion
+(default: the row's “milestone“ cell); the table is not changed.
 "
   "Text of `om-dash-help'; “%KEYS%“ is replaced with key bindings.")
 

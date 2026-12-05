@@ -188,6 +188,16 @@ read (e.g. with completion); other columns are an error."
   (ignore context)
   (error "Om-dash: %s backend doesn't implement create-milestone" backend))
 
+(cl-defgeneric om-dash-forge--edit-milestone (backend context)
+  "Edit a milestone in the repository of the row or block in CONTEXT."
+  (ignore context)
+  (error "Om-dash: %s backend doesn't implement edit-milestone" backend))
+
+(cl-defgeneric om-dash-forge--delete-milestone (backend context)
+  "Delete a milestone in the repository of the row or block in CONTEXT."
+  (ignore context)
+  (error "Om-dash: %s backend doesn't implement delete-milestone" backend))
+
 (cl-defgeneric om-dash-forge--edit-body (backend context)
   "Edit body of the item in CONTEXT."
   (ignore context)
@@ -277,6 +287,22 @@ see `om-dash-forge--create-milestone'.  The table is not changed."
   (om-dash--forge-call #'om-dash-forge--create-milestone))
 
 ;;;###autoload
+(defun om-dash-forge-edit-milestone ()
+  "Edit a milestone (title, due date, description, state).
+The repository is taken from the row at point or the enclosing block,
+see `om-dash-forge--edit-milestone'.  The table is not changed."
+  (interactive)
+  (om-dash--forge-call #'om-dash-forge--edit-milestone))
+
+;;;###autoload
+(defun om-dash-forge-delete-milestone ()
+  "Delete a milestone permanently.
+The repository is taken from the row at point or the enclosing block,
+see `om-dash-forge--delete-milestone'.  The table is not changed."
+  (interactive)
+  (om-dash--forge-call #'om-dash-forge--delete-milestone))
+
+;;;###autoload
 (defun om-dash-forge-edit-body ()
   "Edit body of the item on the current row in a buffer.
 See `om-dash-forge--edit-body'."
@@ -302,6 +328,8 @@ With prefix ARG, delete the item permanently instead.  See
 (define-key om-dash-command-map (kbd "c") #'om-dash-forge-convert-draft)
 (define-key om-dash-command-map (kbd "p") #'om-dash-forge-set-parent)
 (define-key om-dash-command-map (kbd "M") #'om-dash-forge-create-milestone)
+(define-key om-dash-command-map (kbd "m") #'om-dash-forge-edit-milestone)
+(define-key om-dash-command-map (kbd "D") #'om-dash-forge-delete-milestone)
 
 (provide 'om-dash-forge-commands)
 ;;; om-dash-forge-commands.el ends here

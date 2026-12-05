@@ -55,7 +55,9 @@
 ;; Commands `om-dash-forge-create-item' and `om-dash-forge-create-draft'
 ;; create an item from a new row typed into the table, and
 ;; `om-dash-forge-convert-draft' converts a draft to an item.
-;; Command `om-dash-forge-create-milestone' creates a milestone.
+;; Commands `om-dash-forge-create-milestone',
+;; `om-dash-forge-edit-milestone' and `om-dash-forge-delete-milestone'
+;; create, edit and delete milestones.
 ;; Command `om-dash-forge-edit-body' edits its body in a buffer.
 ;; Command `om-dash-forge-delete-item' removes it from the project, or
 ;; with prefix argument deletes it permanently.
