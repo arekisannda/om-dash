@@ -22,12 +22,14 @@
 ;; `om-dash-help' shows a reference of all settings written in org files
 ;; (block parameters, drawer properties, heading markers) and of key
 ;; bindings, in a `help-mode' buffer: `symbol' references are links, and
-;; keys are generated from `om-dash-command-map'.
+;; keys are generated from the menu `om-dash-dispatch'.
 
 ;;; Code:
 
 (require 'om-dash-mode)
+(require 'om-dash-dispatch)
 (require 'help-mode)
+(require 'eieio)
 (require 'seq)
 
 (defconst om-dash--help-text
@@ -243,7 +245,7 @@ FORGE COMMANDS
 
 Commands work on the item of the table row at point (found from the
 first link on the row); the backend is chosen by the enclosing block.
-Prefix: `om-dash-mode-prefix-key'.
+`om-dash-mode-prefix-key' opens the menu `om-dash-dispatch'; keys in it:
 
 %KEYS%
 GitHub columns changed by `om-dash-forge-set-field':
@@ -273,30 +275,41 @@ Milestone commands take the repository from the row's “repo“ cell, then
 :repo, else ask.  Edit and delete choose the milestone with completion
 (default: the row's “milestone“ cell); the table is not changed.
 "
-  "Text of `om-dash-help'; “%KEYS%“ is replaced with key bindings.")
+  "Text of `om-dash-help'; “%KEYS%“ is replaced with keys of the menu.")
 
 (defun om-dash--help-keys ()
-  "Return lines describing commands of `om-dash-command-map'."
-  (let (commands)
-    (map-keymap (lambda (_event command)
-                  (when (commandp command)
-                    (push command commands)))
-                om-dash-command-map)
-    (mapconcat
-     (lambda (command)
-       (format "  %-12s `%s'\n               %s\n"
-               (substitute-command-keys
-                (format "\\<om-dash-mode-map>\\[%s]" command))
-               command
-               (car (split-string (or (documentation command t) "") "\n"))))
-     (seq-sort-by #'symbol-name #'string< commands)
-     "")))
+  "Return lines describing switches and commands of `om-dash-dispatch'.
+Switches come first, then commands sorted by name.  Commands of
+transient itself (e.g. “C-g“) are left out."
+  (let (switches commands)
+    (dolist (suffix (transient-suffixes 'om-dash-dispatch))
+      (let ((command (oref suffix command)))
+        (cond
+         ((and (slot-exists-p suffix 'argument) (slot-boundp suffix 'argument))
+          (push suffix switches))
+         ((not (string-prefix-p "transient-" (symbol-name command)))
+          (push suffix commands)))))
+    (concat
+     (mapconcat (lambda (suffix)
+                  (format "  %-4s %-14s %s\n" (oref suffix key)
+                          (oref suffix argument) (oref suffix description)))
+                (seq-sort-by (lambda (suffix) (oref suffix key)) #'string< switches)
+                "")
+     "\n"
+     (mapconcat (lambda (suffix)
+                  (let ((command (oref suffix command)))
+                    (format "  %-4s `%s'\n       %s\n" (oref suffix key) command
+                            (car (split-string (or (documentation command t) "")
+                                               "\n")))))
+                (seq-sort-by (lambda (suffix) (symbol-name (oref suffix command)))
+                             #'string< commands)
+                ""))))
 
 ;;;###autoload
 (defun om-dash-help ()
   "Show reference of om-dash settings and keys in a help buffer.
 Lists block parameters, drawer properties and heading markers, which
-are written in org files, and key bindings of `om-dash-command-map'."
+are written in org files, and keys of the menu `om-dash-dispatch'."
   (interactive)
   (help-setup-xref (list #'om-dash-help) (called-interactively-p 'interactive))
   (with-help-window (help-buffer)
@@ -304,9 +317,6 @@ are written in org files, and key bindings of `om-dash-command-map'."
       ;; like docstrings: `symbol' quotes are shown per `text-quoting-style'
       (princ (substitute-command-keys
               (string-replace "%KEYS%" keys om-dash--help-text))))))
-
-;; “C-c C-. ?“ (see `om-dash-mode-prefix-key')
-(define-key om-dash-command-map (kbd "?") #'om-dash-help)
 
 (provide 'om-dash-help)
 ;;; om-dash-help.el ends here

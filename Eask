@@ -14,6 +14,7 @@
 (depends-on "emacs" "28.2")
 (depends-on "org-ql")
 (depends-on "s")
+(depends-on "transient")
 (depends-on "ts")
 
 ;; These dependencies are optional and we don't list them in Package-Requires.

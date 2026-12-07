@@ -887,9 +887,9 @@ parents."
                                     ""))))
             (message "Om-dash: parent of %s: %s" url (or parent-number "none"))))))))
 
-(cl-defmethod om-dash-forge--create-item ((_backend (eql github)) context arg)
+(cl-defmethod om-dash-forge--create-item ((_backend (eql github)) context no-confirm)
   "Create github issue from the new row in CONTEXT.
-With ARG, don't ask for confirmation (see `om-dash-github-confirm-changes').
+If NO-CONFIRM is non-nil, don't ask for confirmation (see `om-dash-github-confirm-changes').
 For a draft issue, see `om-dash-forge--create-draft'.
 
 Cells are matched by table header:
@@ -920,11 +920,11 @@ Github needs some time until a new issue appears in listings, so the
 block is not refreshed; instead, the row is filled in with state,
 number and title linking to the new issue.  Refresh the block later
 to load full data from github."
-  (om-dash--github-create-issue-from-row context arg))
+  (om-dash--github-create-issue-from-row context no-confirm))
 
-(cl-defmethod om-dash-forge--create-draft ((_backend (eql github)) context arg)
+(cl-defmethod om-dash-forge--create-draft ((_backend (eql github)) context no-confirm)
   "Create draft issue in v2 project from the new row in CONTEXT.
-With ARG, don't ask for confirmation (see `om-dash-github-confirm-changes').
+If NO-CONFIRM is non-nil, don't ask for confirmation (see `om-dash-github-confirm-changes').
 For a github issue, see `om-dash-forge--create-item'.
 
 The block must have a v2 project (`:project' with `:owner' or
@@ -943,7 +943,7 @@ to write it.
 The block is not refreshed (github needs some time until a new item
 appears in listings); instead, the row is filled in with state and
 title linking to the new draft.  Refresh the block later."
-  (om-dash--github-create-draft-from-row context arg))
+  (om-dash--github-create-draft-from-row context no-confirm))
 
 (cl-defmethod om-dash-forge--set-parent ((_backend (eql github)) context)
   "Set parent issue of the issue in CONTEXT.
@@ -1201,19 +1201,19 @@ Then “assignee“ cell of the row is updated (the block is not refreshed)."
       (message "Om-dash: assignees of %s: %s" url
                (if desired (s-join ", " desired) "none")))))
 
-(cl-defmethod om-dash-forge--delete-item ((_backend (eql github)) context arg)
+(cl-defmethod om-dash-forge--delete-item ((_backend (eql github)) context permanent)
   "Remove the item in CONTEXT from the project, or delete it.
 
-Without ARG, the issue, pull request or draft is removed from the
+Without PERMANENT, the issue, pull request or draft is removed from the
 block's v2 project (`:project' with `:owner' or `:repo').  The issue
 or pull request itself is kept.  A draft issue exists only in the
 project, so removing it deletes it permanently; this is always
 confirmed by typing “yes“.
 
-With ARG, the issue is deleted permanently (“gh issue delete“).  This
+With PERMANENT, the issue is deleted permanently (“gh issue delete“).  This
 needs admin permission on the repository.  It is always confirmed by
 typing the issue number, even if `om-dash-github-confirm-changes' is
-nil.  Pull requests can't be deleted.  For drafts, ARG makes no
+nil.  Pull requests can't be deleted.  For drafts, PERMANENT makes no
 difference.
 
 Github needs some time until listings reflect the change, so the block
@@ -1230,7 +1230,7 @@ Requires “project“ token scope for removing from project:
          (marker (plist-get context :marker)))
     (cond
      ;; permanent deletion of issue
-     ((and arg (eq kind 'issue))
+     ((and permanent (eq kind 'issue))
       (let ((number (when (string-match "/issues/\\([0-9]+\\)" url)
                       (match-string 1 url))))
         (unless (equal (s-trim (read-string
@@ -1241,7 +1241,7 @@ Requires “project“ token scope for removing from project:
         (om-dash--gh-call "issue" "delete" url "--yes")
         (om-dash--github-delete-row marker)
         (message "Om-dash: deleted %s" url)))
-     ((and arg (eq kind 'pr))
+     ((and permanent (eq kind 'pr))
       (om-dash--forge-unsupported 'github "deleting pull requests"
                                   "close it instead"))
      ;; removal from project (permanent deletion for drafts)
@@ -1250,7 +1250,7 @@ Requires “project“ token scope for removing from project:
              (project (or (om-dash--github-block-project params)
                           (user-error
                            (if (eq kind 'issue)
-                               "Om-dash: block has no v2 project (:project); with C-u, the issue is deleted permanently"
+                               "Om-dash: block has no v2 project (:project); with -p, the issue is deleted permanently"
                              "Om-dash: block has no v2 project (:project)"))))
              (project-mode (not (plist-get params :repo)))
              (item (om-dash--github-project-item url (cdr project) (car project) nil))

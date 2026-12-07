@@ -20,11 +20,13 @@
 ;;; Commentary:
 
 ;; `om-dash-mode': highlighting of generated tables (keywords, numbers,
-;; usernames, tags, project statuses) and `om-dash-command-map'.
+;; usernames, tags, project statuses) and `om-dash-mode-prefix-key',
+;; which opens the command menu `om-dash-dispatch'.
 
 ;;; Code:
 
 (require 'om-dash-core)
+(require 'om-dash-dispatch)
 (require 'org)
 (require 'org-table)
 (require 's)
@@ -299,27 +301,23 @@ are used: `org-checkbox-statistics-done' when complete, otherwise
                  ((om-dash--cellp om-dash--text-regexp)
                   (om-dash--fontify text-beg text-end 'om-dash-text))))))))))))
 
-(defvar om-dash-command-map (make-sparse-keymap)
-  "Keymap of om-dash commands, bound to `om-dash-mode-prefix-key'.
-Forge commands are added by om-dash-forge-commands.el.  Commands for
-updating blocks are not bound here, since org already has keys for
-them (e.g. `C-c C-x C-u' for `org-dblock-update').")
-
 (defvar om-dash-mode-map (make-sparse-keymap)
   "Keymap for `om-dash-mode'.
-`om-dash-command-map' is bound here under `om-dash-mode-prefix-key'.")
+`om-dash-dispatch' is bound here to `om-dash-mode-prefix-key'.")
 
 (defun om-dash--set-prefix-key (symbol value)
-  "Setter for `om-dash-mode-prefix-key': rebind `om-dash-command-map'."
+  "Setter for `om-dash-mode-prefix-key': rebind `om-dash-dispatch'."
   (when (and (boundp symbol) (symbol-value symbol))
     (define-key om-dash-mode-map (kbd (symbol-value symbol)) nil))
   (set-default symbol value)
   (when value
-    (define-key om-dash-mode-map (kbd value) om-dash-command-map)))
+    (define-key om-dash-mode-map (kbd value) #'om-dash-dispatch)))
 
 (defcustom om-dash-mode-prefix-key "C-c C-."
-  "Prefix key for `om-dash-command-map' in `om-dash-mode'.
-A string in `kbd' format, or nil to not bind the prefix.
+  "Key of the command menu `om-dash-dispatch' in `om-dash-mode'.
+A string in `kbd' format, or nil to not bind it.  Commands for
+updating blocks are not in the menu, since org already has keys for
+them (e.g. `C-c C-x C-u' for `org-dblock-update').
 Set it via `customize' or `setopt' so that the keymap is updated."
   :package-version '(om-dash . "0.7")
   :group 'om-dash

@@ -6,7 +6,7 @@
 ;; Created: 22 May 2024
 ;; URL: https://github.com/gavv/om-dash
 ;; Version: 0.7
-;; Package-Requires: ((emacs "28.2") (org-ql "0.8.10") (s "1.13.0") (ts "0.3"))
+;; Package-Requires: ((emacs "28.2") (org-ql "0.8.10") (s "1.13.0") (transient "0.7.0") (ts "0.3"))
 ;; Keywords: org, outlines
 
 ;;; License:
@@ -60,7 +60,11 @@
 ;; create, edit and delete milestones.
 ;; Command `om-dash-forge-edit-body' edits its body in a buffer.
 ;; Command `om-dash-forge-delete-item' removes it from the project, or
-;; with prefix argument deletes it permanently.
+;; with “-p“ switch deletes it permanently.
+
+;; In `om-dash-mode', `om-dash-mode-prefix-key' (“C-c C-.“) opens the
+;; transient menu `om-dash-dispatch' with all commands and their
+;; switches (e.g. “-n“: create without confirmation).
 
 ;; Command `om-dash-help' shows a reference of all block parameters,
 ;; properties and keys.
@@ -141,6 +145,7 @@
 (require 'om-dash-table)
 (require 'om-dash-edit)
 (require 'om-dash-forge)
+(require 'om-dash-dispatch)
 (require 'om-dash-forge-commands)
 (require 'om-dash-github)
 (require 'om-dash-github-commands)
