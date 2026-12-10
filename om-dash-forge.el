@@ -37,7 +37,7 @@
 ;;    `om-dash--forge-diff-args', `om-dash--forge-update-row-cells' and
 ;;    `om-dash--edit-text';
 ;;  - key bindings: none, commands and keys are shared (see
-;;    om-dash-forge-commands.el);
+;;    om-dash-dispatch.el);
 ;;  - “OM_DASH_GITLAB“ drawer parameters work automatically, since
 ;;    property name is derived from block name.
 

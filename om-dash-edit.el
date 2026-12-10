@@ -24,6 +24,7 @@
 
 ;;; Code:
 
+(require 'seq)
 
 ;;; Editing buffer (C-c C-c to submit, C-c C-k to cancel)
 
@@ -32,6 +33,9 @@
 
 (defvar-local om-dash--edit-window-config nil
   "Window configuration to restore when editing is finished.")
+
+(defvar-local om-dash--edit-id nil
+  "Identifier of the text edited in the buffer (e.g. item url).")
 
 (defun om-dash-edit-submit ()
   "Submit text of the om-dash editing buffer."
@@ -66,26 +70,42 @@
   :lighter " OM-Edit"
   :keymap om-dash-edit-mode-map)
 
-(defun om-dash--edit-text (description initial callback)
+(defun om-dash--edit-text (id name description initial callback)
   "Pop up a buffer to edit text, then call CALLBACK with the result.
-DESCRIPTION is shown in the header line, INITIAL is initial text.
-Uses `markdown-mode' if available (github bodies are markdown)."
-  (let ((config (current-window-configuration))
-        (buffer (generate-new-buffer "*om-dash-edit*")))
-    (with-current-buffer buffer
-      (if (fboundp 'markdown-mode)
-          (markdown-mode)
-        (text-mode))
-      (insert (or initial ""))
-      (goto-char (point-min))
-      (om-dash-edit-mode 1)
-      (setq om-dash--edit-callback callback
-            om-dash--edit-window-config config
-            header-line-format
-            (substitute-command-keys
-             (format "%s  \\<om-dash-edit-mode-map>(\\[om-dash-edit-submit] submit, \\[om-dash-edit-cancel] cancel)"
-                     description))))
-    (pop-to-buffer buffer)))
+ID identifies the edited text (e.g. item url).  The buffer is named
+“*om-dash-edit: NAME*“ (e.g. “owner/repo title“).  If a buffer for the
+same ID exists, it's shown as is (unsubmitted edits are kept) and
+INITIAL and CALLBACK are ignored.  DESCRIPTION is shown in the header
+line, INITIAL is initial text.  Uses `markdown-mode' if available
+\(github bodies are markdown)."
+  (let* ((buffer-name (format "*om-dash-edit: %s*" name))
+         (existing (seq-find (lambda (buffer)
+                               (equal (buffer-local-value 'om-dash--edit-id buffer) id))
+                             (buffer-list))))
+    (if existing
+        (progn
+          (pop-to-buffer existing)
+          (message "Om-dash: already editing; %s"
+                   (substitute-command-keys
+                    "\\<om-dash-edit-mode-map>\\[om-dash-edit-submit] submits, \\[om-dash-edit-cancel] cancels")))
+      (let ((config (current-window-configuration))
+            ;; a different item with the same name gets “<2>“
+            (buffer (generate-new-buffer buffer-name)))
+        (with-current-buffer buffer
+          (if (fboundp 'markdown-mode)
+              (markdown-mode)
+            (text-mode))
+          (insert (or initial ""))
+          (goto-char (point-min))
+          (om-dash-edit-mode 1)
+          (setq om-dash--edit-id id
+                om-dash--edit-callback callback
+                om-dash--edit-window-config config
+                header-line-format
+                (substitute-command-keys
+                 (format "%s  \\<om-dash-edit-mode-map>(\\[om-dash-edit-submit] submit, \\[om-dash-edit-cancel] cancel)"
+                         description))))
+        (pop-to-buffer buffer)))))
 
 (provide 'om-dash-edit)
 ;;; om-dash-edit.el ends here

@@ -1090,17 +1090,20 @@ The current body is loaded into a buffer: \\<om-dash-edit-mode-map>\\[om-dash-ed
     (if (eq (plist-get target :kind) 'draft)
         (let* ((draft (om-dash--github-draft-info (plist-get target :item-id))))
           (om-dash--edit-text
+           url (alist-get 'title draft)
            (format "Body of draft %S" (alist-get 'title draft))
            (alist-get 'body draft)
            (lambda (body)
              (om-dash--github-set-draft-body (alist-get 'id draft) body)
              (message "Om-dash: updated body of draft %S" (alist-get 'title draft)))))
       (let* ((kind (om-dash--github-gh-kind target))
-             (body (om-dash--gh-call kind "view" url "--json" "body" "--jq" ".body")))
+             (item (json-parse-string
+                    (om-dash--gh-call kind "view" url "--json" "title,body")
+                    :object-type 'alist :null-object nil)))
         (om-dash--edit-text
+         url (format "%s %s" (plist-get target :repo) (alist-get 'title item))
          (format "Body of %s" url)
-         ;; jq output ends with a newline that is not part of the body
-         (s-chop-suffix "\n" body)
+         (or (alist-get 'body item) "")
          (lambda (body)
            (let ((file (make-temp-file "om-dash-body-")))
              (unwind-protect
