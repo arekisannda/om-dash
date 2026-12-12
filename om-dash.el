@@ -63,8 +63,9 @@
 ;; with “-p“ switch deletes it permanently.
 
 ;; In `om-dash-mode', `om-dash-mode-prefix-key' (“C-c C-.“) opens the
-;; transient menu `om-dash-dispatch' with all commands and their
-;; switches (e.g. “-n“: create without confirmation).
+;; transient menu `om-dash-dispatch' with item commands; it opens the
+;; menus `om-dash-create' (n) and `om-dash-milestone' (m), each with its
+;; own arguments (e.g. “-n“: don't ask for confirmation).
 
 ;; Command `om-dash-help' shows a reference of all block parameters,
 ;; properties and keys.

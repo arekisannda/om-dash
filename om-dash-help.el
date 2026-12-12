@@ -30,6 +30,7 @@
 (require 'om-dash-dispatch)
 (require 'help-mode)
 (require 'eieio)
+(require 's)
 (require 'seq)
 
 (defconst om-dash--help-text
@@ -245,7 +246,8 @@ FORGE COMMANDS
 
 Commands work on the item of the table row at point (found from the
 first link on the row); the backend is chosen by the enclosing block.
-`om-dash-mode-prefix-key' opens the menu `om-dash-dispatch'; keys in it:
+`om-dash-mode-prefix-key' opens the menu `om-dash-dispatch'; keys in it
+and in menus opened from it:
 
 %KEYS%
 GitHub columns changed by `om-dash-forge-set-field':
@@ -277,33 +279,49 @@ Milestone commands take the repository from the row's “repo“ cell, then
 "
   "Text of `om-dash-help'; “%KEYS%“ is replaced with keys of the menu.")
 
-(defun om-dash--help-keys ()
-  "Return lines describing switches and commands of `om-dash-dispatch'.
-Switches come first, then commands sorted by name.  Commands of
-transient itself (e.g. “C-g“) are left out."
-  (let (switches commands)
-    (dolist (suffix (transient-suffixes 'om-dash-dispatch))
+(defun om-dash--help-keys (&optional prefix keys)
+  "Return lines describing arguments and commands of menu PREFIX.
+PREFIX defaults to `om-dash-dispatch'; KEYS are keys that open it from
+`om-dash-dispatch' (e.g. “n“), shown before keys of its entries.
+Arguments come first, then commands sorted by name; menus opened from
+PREFIX follow, each described the same way.  Commands of transient
+itself (e.g. “C-g“) are left out."
+  (let ((prefix (or prefix 'om-dash-dispatch))
+        switches commands menus)
+    (dolist (suffix (transient-suffixes prefix))
       (let ((command (oref suffix command)))
         (cond
          ((and (slot-exists-p suffix 'argument) (slot-boundp suffix 'argument))
           (push suffix switches))
-         ((not (string-prefix-p "transient-" (symbol-name command)))
+         ((string-prefix-p "transient-" (symbol-name command)))
+         ((get command 'transient--prefix)
+          (push suffix menus)
+          (push suffix commands))
+         (t
           (push suffix commands)))))
-    (concat
-     (mapconcat (lambda (suffix)
-                  (format "  %-4s %-14s %s\n" (oref suffix key)
-                          (oref suffix argument) (oref suffix description)))
-                (seq-sort-by (lambda (suffix) (oref suffix key)) #'string< switches)
-                "")
-     "\n"
-     (mapconcat (lambda (suffix)
-                  (let ((command (oref suffix command)))
-                    (format "  %-4s `%s'\n       %s\n" (oref suffix key) command
-                            (car (split-string (or (documentation command t) "")
-                                               "\n")))))
-                (seq-sort-by (lambda (suffix) (symbol-name (oref suffix command)))
-                             #'string< commands)
-                ""))))
+    (let ((key (lambda (suffix)
+                 (s-join " " (remq nil (list keys (oref suffix key)))))))
+      (concat
+       (format "  %s%s\n" prefix
+               (if keys (format " (%s)" keys) ""))
+       (mapconcat (lambda (suffix)
+                    (format "    %-6s %-14s %s\n" (funcall key suffix)
+                            (oref suffix argument) (oref suffix description)))
+                  (seq-sort-by (lambda (suffix) (oref suffix key)) #'string< switches)
+                  "")
+       (mapconcat (lambda (suffix)
+                    (let ((command (oref suffix command)))
+                      (format "    %-6s `%s'\n           %s\n" (funcall key suffix) command
+                              (car (split-string (or (documentation command t) "")
+                                                 "\n")))))
+                  (seq-sort-by (lambda (suffix) (symbol-name (oref suffix command)))
+                               #'string< commands)
+                  "")
+       (mapconcat (lambda (suffix)
+                    (concat "\n" (om-dash--help-keys (oref suffix command)
+                                                     (funcall key suffix))))
+                  (seq-sort-by (lambda (suffix) (oref suffix key)) #'string< menus)
+                  "")))))
 
 ;;;###autoload
 (defun om-dash-help ()

@@ -715,23 +715,25 @@ milestone command, so this uses the REST API."
                       (list "-f" (s-concat "description=" description)))
                     (list "--jq" ".html_url"))))))
 
-(defun om-dash--github-milestone-repo (context)
+(defun om-dash--github-milestone-repo (context repo)
   "Return repository for a milestone command in forge CONTEXT.
-Uses “repo“ cell of the row at point (if point is on an item row), then
-`:repo' block parameter, otherwise asks with completion over
-repositories found in the table."
-  (let ((params (plist-get context :params))
-        ;; row cells only on an item row (not header, cookies, ruler)
-        (values (ignore-errors (om-dash--table-row-values))))
-    (or (om-dash--row-field values "repo")
-        (plist-get params :repo)
-        (let ((repo (completing-read
-                     "Repository (owner/name): "
-                     (when (org-at-table-p)
-                       (om-dash--table-column-values "repo")))))
-          (unless (string-match-p "\\`[^/ ]+/[^/ ]+\\'" repo)
-            (user-error "Om-dash: bad repository %S" repo))
-          repo))))
+Uses REPO if non-nil (e.g. “-r“ in `om-dash-milestone'), then “repo“
+cell of the row at point (if point is on an item row), then `:repo'
+block parameter, otherwise asks with completion over repositories
+found in the table."
+  (let* ((params (plist-get context :params))
+         ;; row cells only on an item row (not header, cookies, ruler)
+         (values (ignore-errors (om-dash--table-row-values)))
+         (repo (or (and (s-present-p repo) (s-trim repo))
+                   (om-dash--row-field values "repo")
+                   (plist-get params :repo)
+                   (completing-read
+                    "Repository (owner/name): "
+                    (when (org-at-table-p)
+                      (om-dash--table-column-values "repo"))))))
+    (unless (string-match-p "\\`[^/ ]+/[^/ ]+\\'" repo)
+      (user-error "Om-dash: bad repository %S" repo))
+    repo))
 
 (defun om-dash--github-milestones (repo)
   "Return open and closed milestones of REPO as list of alists.
@@ -951,42 +953,47 @@ Works whether or not the table has “parent“ column; see
 `om-dash--github-set-parent'."
   (om-dash--github-set-parent context))
 
-(cl-defmethod om-dash-forge--create-milestone ((_backend (eql github)) context)
+(cl-defmethod om-dash-forge--create-milestone ((_backend (eql github)) context
+                                              no-confirm repo)
   "Create a milestone in a github repository.
 
-The repository is taken from “repo“ cell of the row at point (if point
-is on an item row), then `:repo' block parameter, otherwise you're
-asked to choose one (with completion over repositories found in the
-table).  You're asked for the title (required), due date
-\(“YYYY-MM-DD“, empty for none) and description (empty for none).  The
-creation is confirmed if `om-dash-github-confirm-changes' is non-nil.
+The repository is REPO if non-nil, else taken from “repo“ cell of the
+row at point (if point is on an item row), then `:repo' block
+parameter, otherwise you're asked to choose one (with completion over
+repositories found in the table).  You're asked for the title
+\(required), due date (“YYYY-MM-DD“, empty for none) and description
+\(empty for none).  The creation is confirmed if
+`om-dash-github-confirm-changes' is non-nil and NO-CONFIRM is nil.
 
 gh has no milestone command, so this uses the REST API
 \(“gh api repos/OWNER/REPO/milestones“).  The table is not changed:
 milestones appear in it once items use them."
-  (let* ((repo (om-dash--github-milestone-repo context))
+  (let* ((repo (om-dash--github-milestone-repo context repo))
          (title (s-trim (read-string (format "Milestone title (%s): " repo))))
          (_ (when (s-blank-p title)
               (user-error "Om-dash: milestone needs a title"))))
-    (om-dash--github-confirm (format "Create milestone %S in" title) repo)
+    (unless no-confirm
+      (om-dash--github-confirm (format "Create milestone %S in" title) repo))
     (message "Om-dash: created milestone %S in %s: %s"
              title repo (om-dash--github-create-milestone repo title))))
 
-(cl-defmethod om-dash-forge--edit-milestone ((_backend (eql github)) context)
+(cl-defmethod om-dash-forge--edit-milestone ((_backend (eql github)) context
+                                            no-confirm repo)
   "Edit a milestone in a github repository.
 
-The repository is chosen as by `om-dash-forge--create-milestone'.  The
-milestone is chosen with completion over open and closed milestones;
-the default is “milestone“ cell of the row at point.  Then you're
+The repository is REPO, else chosen as by
+`om-dash-forge--create-milestone'.  The milestone is chosen with
+completion over open and closed milestones; the default is “milestone“ cell of the row at point.  Then you're
 asked for the title, due date (“YYYY-MM-DD“, empty removes it),
 description (empty removes it) and state (“open“ or “closed“), each
 starting with the current value.  Only changed values are sent; the
-change is confirmed if `om-dash-github-confirm-changes' is non-nil.
+change is confirmed if `om-dash-github-confirm-changes' is non-nil and
+NO-CONFIRM is nil.
 
 Uses the REST API (“gh api -X PATCH repos/OWNER/REPO/milestones/N“).
 The table is not changed: after a rename, refresh the block to see the
 new title in “milestone“ cells."
-  (let ((repo (om-dash--github-milestone-repo context)))
+  (let ((repo (om-dash--github-milestone-repo context repo)))
     (let-alist (om-dash--github-choose-milestone repo "Edit milestone")
       (let* ((old-due (if .due_on (substring .due_on 0 10) ""))
              (old-description (s-trim (or .description "")))
@@ -1012,24 +1019,27 @@ new title in “milestone“ cells."
                         (list "-f" (s-concat "state=" state))))))
         (if (null fields)
             (message "Om-dash: milestone %S unchanged" .title)
-          (om-dash--github-confirm (format "Edit milestone %S in" .title) repo)
+          (unless no-confirm
+            (om-dash--github-confirm (format "Edit milestone %S in" .title) repo))
           (apply #'om-dash--gh-call
                  "api" "-X" "PATCH" (format "repos/%s/milestones/%s" repo .number)
                  (append fields (list "--jq" ".html_url")))
           (message "Om-dash: updated milestone %S in %s" title repo))))))
 
-(cl-defmethod om-dash-forge--delete-milestone ((_backend (eql github)) context)
+(cl-defmethod om-dash-forge--delete-milestone ((_backend (eql github)) context
+                                              repo)
   "Delete a milestone in a github repository permanently.
 
-The repository is chosen as by `om-dash-forge--create-milestone', and
-the milestone as by `om-dash-forge--edit-milestone'.  Deletion is
-always confirmed (“yes“), regardless of `om-dash-github-confirm-changes';
-items of the milestone stay, without a milestone.
+The repository is REPO, else chosen as by
+`om-dash-forge--create-milestone', and the milestone as by
+`om-dash-forge--edit-milestone'.  Deletion is always confirmed
+\(“yes“), regardless of `om-dash-github-confirm-changes'; items of the
+milestone stay, without a milestone.
 
 Uses the REST API (“gh api -X DELETE repos/OWNER/REPO/milestones/N“).
 The table is not changed: refresh the block to clear “milestone“
 cells."
-  (let ((repo (om-dash--github-milestone-repo context)))
+  (let ((repo (om-dash--github-milestone-repo context repo)))
     (let-alist (om-dash--github-choose-milestone repo "Delete milestone")
       (unless (yes-or-no-p (format "Permanently delete milestone %S from %s? "
                                    .title repo))
